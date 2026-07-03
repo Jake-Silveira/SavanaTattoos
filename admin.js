@@ -1072,7 +1072,7 @@ var html = '<div class="scheduler-header">' +
             var topPos = startIdx * 48;
             var cardHeight = rowDur * 48;
             var durLabel = dur >= 60 ? Math.round(dur / 60) + 'hr' : dur + 'min';
-            apptCards += '<div class="appt-card day-appt-card" data-action="edit-appt" data-id="' + lead.id + '" style="top:' + topPos + 'px;height:' + cardHeight + 'px;">' +
+            apptCards += '<div class="appt-card day-appt-card ' + escapeHtml(lead.status) + '" data-action="edit-appt" data-id="' + lead.id + '" style="top:' + topPos + 'px;height:' + cardHeight + 'px;">' +
                 '<div class="appt-time">' + (lead.requested_time ? formatTime12(lead.requested_time) : '') + '</div>' +
                 '<div class="appt-details">' +
                     '<div class="appt-client">' + escapeHtml(lead.name || 'Unknown') + '</div>' +

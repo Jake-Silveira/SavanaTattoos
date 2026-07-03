@@ -1972,9 +1972,33 @@ input:focus, select:focus, textarea:focus, .mgmt-input:focus, .mgmt-textarea:foc
 
 .day-appt-card {
     position: absolute;
-    left: 4px;
-    right: 4px;
+    left: 84px;
+    right: 8px;
     z-index: 10;
+}
+
+.day-appt-card.confirmed {
+    background: var(--success);
+    color: #0a0a0a;
+    border-color: var(--success);
+}
+
+.day-appt-card.pending,
+.day-appt-card.new_lead {
+    background: var(--warning-bg);
+    color: var(--text-main);
+    border: 2px solid var(--warning);
+}
+
+.day-appt-card.contacted {
+    background: var(--primary-glow);
+    color: var(--primary-light);
+    border-color: var(--primary);
+}
+
+.day-appt-card .appt-duration {
+    font-size: 0.65rem;
+    opacity: 0.7;
 }
 
 .day-appt-card .appt-details {
@@ -2001,6 +2025,26 @@ input:focus, select:focus, textarea:focus, .mgmt-input:focus, .mgmt-textarea:foc
 .day-appt-card .status-badge {
     margin-top: 4px;
     align-self: flex-start;
+    padding: 2px 6px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-radius: 10px;
+}
+
+.day-appt-card.confirmed .status-badge {
+    background: rgba(0, 0, 0, 0.15);
+    color: #fff;
+}
+
+.day-appt-card.pending .status-badge,
+.day-appt-card.new_lead .status-badge {
+    background: var(--warning);
+    color: #0a0a0a;
+}
+
+.day-appt-card.confirmed .appt-message {
+    color: rgba(10, 10, 10, 0.6);
 }
 
 .week-column {
@@ -3596,6 +3640,15 @@ input:focus, select:focus, textarea:focus, .mgmt-input:focus, .mgmt-textarea:foc
     .time-grid .time-label {
         font-size: 0.65rem;
     }
+    .time-slot-label {
+        flex: 0 0 50px;
+        font-size: 0.6rem;
+        padding: 0 4px;
+    }
+    .day-appt-card {
+        left: 54px;
+        right: 4px;
+    }
 }
 
 /* Mobile: vertical stack for weekly view */
@@ -3638,6 +3691,23 @@ input:focus, select:focus, textarea:focus, .mgmt-input:focus, .mgmt-textarea:foc
     }
     .time-grid {
         min-height: 300px;
+    }
+    .time-slot-label {
+        display: none;
+    }
+    .day-appt-card {
+        left: 8px;
+        right: 8px;
+    }
+    .day-appt-card .appt-time {
+        font-size: 0.85rem;
+        font-weight: 700;
+    }
+    .day-appt-card .appt-client {
+        font-size: 0.9rem;
+    }
+    .day-appt-card .appt-service {
+        font-size: 0.75rem;
     }
     .popover-content {
         width: calc(100% - 24px);
