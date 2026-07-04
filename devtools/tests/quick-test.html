@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Test Runner - SavanaTattoos</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0a0a0a; color: #e0e0e0; padding: 20px; }
+        h1 { color: #c9a87c; margin-bottom: 20px; }
+        .test-suite { background: #1a1a1a; border: 1px solid #333; border-radius: 8px; margin-bottom: 20px; }
+        .test-suite-header { background: #2a2a2a; padding: 15px 20px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
+        .test-suite-title { font-weight: 600; color: #fff; }
+        .test-suite-status { padding: 4px 12px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+        .status-pass { background: #1a4d2e; color: #4ade80; }
+        .status-fail { background: #4d1a1a; color: #f87171; }
+        .status-pending { background: #4d4d1a; color: #fbbf24; }
+        .test-item { display: flex; align-items: center; padding: 10px 20px; border-bottom: 1px solid #2a2a2a; }
+        .test-name { flex: 1; }
+        .test-result { font-size: 12px; padding: 2px 8px; border-radius: 4px; }
+        .result-pass { background: #1a4d2e; color: #4ade80; }
+        .result-fail { background: #4d1a1a; color: #f87171; }
+        .result-error { background: #4d2a0a; color: #fb923c; }
+        button { background: #c9a87c; color: #0a0a0a; border: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; cursor: pointer; margin-right: 10px; }
+        button:hover { background: #b8956a; }
+        button.secondary { background: #333; color: #e0e0e0; }
+        .summary { background: #1a1a1a; border: 1px solid #333; border-radius: 8px; padding: 20px; margin-top: 20px; }
+        .summary h2 { color: #c9a87c; margin-bottom: 15px; }
+        .summary-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; }
+        .stat { background: #2a2a2a; padding: 15px; border-radius: 6px; text-align: center; }
+        .stat-value { font-size: 32px; font-weight: 700; color: #fff; }
+        .stat-label { font-size: 12px; color: #888; text-transform: uppercase; margin-top: 5px; }
+        .error-log { background: #1a0a0a; border: 1px solid #4d1a1a; border-radius: 6px; padding: 15px; margin-top: 20px; font-family: monospace; font-size: 12px; max-height: 200px; overflow-y: auto; display: none; }
+        .error-log.show { display: block; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Quick Test Runner - SavanaTattoos</h1>
+    <div style="margin-bottom: 30px;">
+        <button id="runAllBtn" onclick="runAllTests()">▶ Run All Tests</button>
+        <button class="secondary" onclick="clearResults()">🗑 Clear Results</button>
+        <button class="secondary" onclick="toggleErrorLog()">📋 Show Error Log</button>
+    </div>
+    <div id="testSuites"></div>
+    <div class="summary" id="summary" style="display: none;">
+        <h2>Test Summary</h2>
+        <div class="summary-stats">
+            <div class="stat"><div class="stat-value" id="totalTests">0</div><div class="stat-label">Total Tests</div></div>
+            <div class="stat"><div class="stat-value" id="passedTests">0</div><div class="stat-label">Passed</div></div>
+            <div class="stat"><div class="stat-value" id="failedTests">0</div><div class="stat-label">Failed</div></div>
+            <div class="stat"><div class="stat-value" id="passRate">0%</div><div class="stat-label">Pass Rate</div></div>
+        </div>
+    </div>
+    <div id="errorLog" class="error-log"></div>
+
+    <script>
+        const testSuites = [
+            { name: 'Modal System', tests: [
+                { name: 'openModal function exists', code: 'typeof openModal === "function"' },
+                { name: 'closeModal function exists', code: 'typeof closeModal === "function"' },
+                { name: 'setupModal function exists', code: 'typeof setupModal === "function"' },
+                { name: 'Modal has correct CSS class', code: 'document.getElementById("confirmModal")?.classList.contains("modal") === true' }
+            ]},
+            { name: 'Toast System', tests: [
+                { name: 'showToast function exists', code: 'typeof showToast === "function"' },
+                { name: 'showSuccess function exists', code: 'typeof showSuccess === "function"' },
+                { name: 'showError function exists', code: 'typeof showError === "function"' }
+            ]},
+            { name: 'Event Delegation', tests: [
+                { name: 'setupDelegation function exists', code: 'typeof setupDelegation === "function"' },
+                { name: 'removeDelegation function exists', code: 'typeof removeDelegation === "function"' }
+            ]},
+            { name: 'Form Validation', tests: [
+                { name: 'validateRequired function exists', code: 'typeof validateRequired === "function"' },
+                { name: 'isValidEmail function exists', code: 'typeof isValidEmail === "function"' },
+                { name: 'isValidPhone function exists', code: 'typeof isValidPhone === "function"' }
+            ]},
+            { name: 'Phone Formatting', tests: [
+                { name: 'formatPhone function exists', code: 'typeof formatPhone === "function"' },
+                { name: 'formatPhone returns correct format', code: 'formatPhone("5551234567") === "(555) 123-4567"' }
+            ]},
+            { name: 'Error Handling', tests: [
+                { name: 'handleApiError function exists', code: 'typeof handleApiError === "function"' },
+                { name: 'handleFetchError function exists', code: 'typeof handleFetchError === "function"' },
+                { name: 'withErrorHandling function exists', code: 'typeof withErrorHandling === "function"' }
+            ]},
+            { name: 'Time Utilities', tests: [
+                { name: 'parseTime function exists', code: 'typeof parseTime === "function"' },
+                { name: 'minutesToTime function exists', code: 'typeof minutesToTime === "function"' },
+                { name: 'parseTime converts correctly', code: 'parseTime("14:30") === 870' }
+            ]},
+            { name: 'Duration Calculation', tests: [
+                { name: 'DURATION_MAP exists', code: 'typeof DURATION_MAP !== "undefined"' },
+                { name: 'calculateDuration function exists', code: 'typeof calculateDuration === "function"' },
+                { name: 'isValidTattooSize function exists', code: 'typeof isValidTattooSize === "function"' }
+            ]},
+            { name: 'Supabase CRUD', tests: [
+                { name: 'insert function exists', code: 'typeof insert === "function"' },
+                { name: 'update function exists', code: 'typeof update === "function"' },
+                { name: 'deleteRecord function exists', code: 'typeof deleteRecord === "function"' },
+                { name: 'fetchRecords function exists', code: 'typeof fetchRecords === "function"' },
+                { name: 'fetchSingle function exists', code: 'typeof fetchSingle === "function"' }
+            ]},
+            { name: 'Supabase Queries', tests: [
+                { name: 'getAllLeads function exists', code: 'typeof getAllLeads === "function"' },
+                { name: 'getLeadsWithClients function exists', code: 'typeof getLeadsWithClients === "function"' },
+                { name: 'getLeadById function exists', code: 'typeof getLeadById === "function"' },
+                { name: 'updateLeadStatus function exists', code: 'typeof updateLeadStatus === "function"' },
+                { name: 'getAllClients function exists', code: 'typeof getAllClients === "function"' },
+                { name: 'createClient function exists', code: 'typeof createClient === "function"' },
+                { name: 'getGalleryItems function exists', code: 'typeof getGalleryItems === "function"' },
+                { name: 'getReviews function exists', code: 'typeof getReviews === "function"' }
+            ]}
+        ];
+
+        let errorLog = [];
+
+        function renderTestSuites() {
+            const container = document.getElementById('testSuites');
+            container.innerHTML = testSuites.map((suite, si) => `
+                <div class="test-suite">
+                    <div class="test-suite-header">
+                        <div class="test-suite-title">${suite.name}</div>
+                        <div class="test-suite-status status-pending" id="status-${si}">Pending</div>
+                    </div>
+                    ${suite.tests.map((test, ti) => `
+                        <div class="test-item">
+                            <input type="checkbox" id="check-${si}-${ti}" disabled>
+                            <div class="test-name">${test.name}</div>
+                            <div class="test-result" id="result-${si}-${ti}">-</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `).join('');
+        }
+
+        async function runTest(test, si, ti) {
+            const id = `${si}-${ti}`;
+            const checkbox = document.getElementById(`check-${id}`);
+            const resultEl = document.getElementById(`result-${id}`);
+            
+            checkbox.checked = false;
+            resultEl.textContent = 'Running...';
+            resultEl.className = 'test-result result-error';
+            
+            try {
+                const result = eval(test.code);
+                if (result) {
+                    checkbox.checked = true;
+                    resultEl.textContent = '✓ Pass';
+                    resultEl.className = 'test-result result-pass';
+                    return { passed: true };
+                } else {
+                    resultEl.textContent = '✗ Fail';
+                    resultEl.className = 'test-result result-fail';
+                    return { passed: false, error: 'Assertion failed' };
+                }
+            } catch (error) {
+                resultEl.textContent = '⚠ Error';
+                resultEl.className = 'test-result result-error';
+                errorLog.push({ suite: testSuites[si].name, test: test.name, error: error.message });
+                return { passed: false, error: error.message };
+            }
+        }
+
+        async function runAllTests() {
+            const results = [];
+            for (let si = 0; si < testSuites.length; si++) {
+                for (let ti = 0; ti < testSuites[si].tests.length; ti++) {
+                    const result = await runTest(testSuites[si].tests[ti], si, ti);
+                    results.push({ suite: testSuites[si].name, ...result });
+                }
+            }
+            
+            // Update suite statuses
+            for (let si = 0; si < testSuites.length; si++) {
+                const suiteResults = results.filter(r => r.suite === testSuites[si].name);
+                const statusEl = document.getElementById(`status-${si}`);
+                if (suiteResults.every(r => r.passed)) {
+                    statusEl.textContent = '✓ All Passed';
+                    statusEl.className = 'test-suite-status status-pass';
+                } else if (suiteResults.every(r => !r.passed)) {
+                    statusEl.textContent = '✗ All Failed';
+                    statusEl.className = 'test-suite-status status-fail';
+                } else {
+                    statusEl.textContent = '⚠ Partial';
+                    statusEl.className = 'test-suite-status status-pending';
+                }
+            }
+            
+            const total = results.length;
+            const passed = results.filter(r => r.passed).length;
+            const failed = total - passed;
+            const passRate = total > 0 ? Math.round((passed / total) * 100) : 0;
+            
+            document.getElementById('totalTests').textContent = total;
+            document.getElementById('passedTests').textContent = passed;
+            document.getElementById('failedTests').textContent = failed;
+            document.getElementById('passRate').textContent = `${passRate}%`;
+            document.getElementById('summary').style.display = 'block';
+            
+            updateErrorLog();
+        }
+
+        function updateErrorLog() {
+            const el = document.getElementById('errorLog');
+            if (errorLog.length === 0) {
+                el.innerHTML = '<div style="color: #4ade80;">✓ No errors found</div>';
+            } else {
+                el.innerHTML = errorLog.map(e => `
+                    <div style="padding: 5px 0; border-bottom: 1px solid #2a1a1a;">
+                        <strong>[${e.suite}] ${e.test}</strong><br>
+                        <span style="color: #f87171;">${e.error}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function clearResults() {
+            errorLog = [];
+            document.querySelectorAll('.test-checkbox').forEach(cb => { cb.checked = false; cb.disabled = true; });
+            document.querySelectorAll('.test-result').forEach(el => { el.textContent = '-'; el.className = 'test-result'; });
+            document.querySelectorAll('.test-suite-status').forEach(el => { el.textContent = 'Pending'; el.className = 'test-suite-status status-pending'; });
+            document.getElementById('summary').style.display = 'none';
+            document.getElementById('errorLog').classList.remove('show');
+        }
+
+        function toggleErrorLog() {
+            document.getElementById('errorLog').classList.toggle('show');
+        }
+
+        renderTestSuites();
+    </script>
+</body>
+</html>

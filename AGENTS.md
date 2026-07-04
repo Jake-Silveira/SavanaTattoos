@@ -175,3 +175,84 @@ api/
 - **Soft-delete for leads:** `status = 'deleted'` preserves history, does not remove rows.
 - **`client_id` vs `client_code`:** SavanaTattoos uses `client_id` on `clients` table (not `client_code` like template). 6-digit code for lookup.
 - **`gallery_items` vs `gallery_pairs`:** Tattoo site uses single-image gallery items, not before/after pairs.
+
+## DevTools (Speed Up Development)
+
+### Available in `devtools/` directory
+
+#### 1. **Snippets Library** (`devtools/snippets/`)
+Pre-built code patterns for common operations. **USE THESE INSTEAD OF WRITING FROM SCRATCH:**
+
+**Supabase CRUD:**
+- `supabase/crud.js` — insert/update/delete/query helpers with error handling
+- `supabase/queries.js` — pre-built queries for leads, clients, appointments, gallery, reviews
+
+**UI Components:**
+- `ui/modals.js` — modal lifecycle (open/close/click-outside/keyboard)
+- `ui/toast.js` — notification system with types (success/error/info)
+- `ui/delegation.js` — event delegation pattern for dynamic content
+
+**Forms:**
+- `forms/validation.js` — form validation utilities (phone, email, required fields)
+- `forms/phone-format.js` — US phone number formatting
+
+**Errors:**
+- `errors/handling.js` — consistent error handling with toast notifications
+- `errors/api-response.js` — Supabase error response parsing
+
+**Scheduler:**
+- `scheduler/time-utils.js` — time slot generation, availability checking
+- `scheduler/duration.js` — tattoo size → duration mapping (DURATION_MAP)
+
+**When to use:**
+- Any new Supabase operation → check `supabase/queries.js` first
+- Any UI change → check `ui/` for existing patterns
+- Any form → check `forms/` for validation helpers
+- Any error → check `errors/` for consistent handling
+- Any scheduler work → check `scheduler/` for time utilities
+
+#### 2. **Session Memory** (`devtools/session-memory.md`)
+State tracker for multi-step implementations. OpenCode reads this at session start to:
+- Know what's been implemented in previous sessions
+- Track known bugs and edge cases
+- Maintain context across audit steps (step 1→2→3→4→5→6)
+
+#### 3. **Supabase Schema Reference** (`devtools/schema-reference.md`)
+Complete schema dump with:
+- All table structures and columns
+- Relationship mappings (FKs, joins)
+- RLS policies (what's accessible where)
+- Storage bucket details
+- Common query patterns
+
+#### 4. **Quick Test Runner** (`devtools/tests/quick-test.js`)
+Manual test harness for verifying changes:
+- Modal open/close functionality
+- Form validation
+- Data loading (leads, clients, gallery)
+- Time slot generation
+- Error handling
+
+#### 5. **File Chunk Navigator**
+When reading `admin.js` (2267 lines), use section markers:
+- Lines 1-200: Setup, init, auth
+- Lines 200-600: Lead management (CRUD)
+- Lines 600-1200: Scheduler/calendar logic
+- Lines 1200-1800: Client profiles
+- Lines 1800-2200: Site management
+- Lines 2200-2267: Utilities, helpers
+
+#### 6. **Diff Tracker**
+After each code change, update `devtools/session-changes.md` with:
+- File modified
+- What changed (1-2 sentences)
+- Why (the bug/feature being addressed)
+- Status (done/pending/verified)
+
+**Workflow:**
+1. OpenCode reads `AGENTS.md` (this file)
+2. Loads `devtools/schema-reference.md` for DB context
+3. Uses snippets for common patterns
+4. Updates `session-memory.md` after each step
+5. Runs `quick-test.js` to verify changes
+6. Updates `session-changes.md` with what was done

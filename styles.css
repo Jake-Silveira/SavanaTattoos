@@ -2794,6 +2794,20 @@ input:focus, select:focus, textarea:focus, .mgmt-input:focus, .mgmt-textarea:foc
 .action-btn-primary:hover {
     background: var(--primary-dark);
 }
+.action-btn-book {
+    flex: 1;
+    padding: 6px 12px;
+    background: var(--success);
+    border: none;
+    border-radius: var(--radius-md);
+    color: #0a0a0a;
+    font-size: 0.8rem;
+    font-weight: 600;
+    transition: all 0.2s;
+}
+.action-btn-book:hover {
+    background: var(--success-dark);
+}
 
 /* === Search === */
 .fur-index-search {

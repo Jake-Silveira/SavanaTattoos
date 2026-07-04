@@ -77,6 +77,8 @@ document.addEventListener('DOMContentLoaded', function() {
     var dailyLeads = [];
     var clients = [];
     var clientProfiles = [];
+    var clientUpcomingMap = {};
+    var clientLastVisitMap = {};
     var activeLeadId = null;
 
     // Phone formatting
@@ -374,12 +376,30 @@ document.addEventListener('DOMContentLoaded', function() {
         var grid = document.getElementById('clientGrid');
         if (grid) grid.innerHTML = '';
         try {
-            var clientsResult = await db.from('clients').select('*');
+            var [clientsResult, profilesResult, leadsResult] = await Promise.all([
+                db.from('clients').select('*'),
+                db.from('client_profiles').select('*'),
+                db.from('leads').select('client_ref_id, requested_date, status')
+            ]);
             clients = clientsResult.data || [];
-            var profilesResult = await db.from('client_profiles').select('*');
             clientProfiles = profilesResult.data || [];
-            await renderClients();
+            var today = new Date().toISOString().split('T')[0];
+            var upcomingMap = {};
+            var lastVisitMap = {};
+            var allLeads = leadsResult.data || [];
+            allLeads.forEach(function(l) {
+                if (!l.client_ref_id) return;
+                if (l.status === 'confirmed' && l.requested_date >= today) {
+                    upcomingMap[l.client_ref_id] = (upcomingMap[l.client_ref_id] || 0) + 1;
+                }
+                if (l.status === 'confirmed' && !lastVisitMap[l.client_ref_id]) {
+                    lastVisitMap[l.client_ref_id] = l.requested_date;
+                }
+            });
+            clientUpcomingMap = upcomingMap;
+            clientLastVisitMap = lastVisitMap;
             populateClientDropdown();
+            renderClients();
         } catch (err) {
             console.error('Failed to load clients:', err);
             if (grid) grid.innerHTML = '<div class="empty-state"><p>Failed to load clients. Please refresh.</p></div>';
@@ -398,34 +418,7 @@ document.addEventListener('DOMContentLoaded', function() {
         select.innerHTML = options;
     }
 
-  async function renderClients() {
-        var today = new Date().toISOString().split('T')[0];
-        var upcomingMap = {};
-        var lastVisitMap = {};
-        try {
-            var upcomingRes = await db.from('leads').select('client_ref_id, requested_date, status')
-                .eq('status', 'confirmed').gte('requested_date', today);
-            var upcomingLeads = upcomingRes.data || [];
-            upcomingLeads.forEach(function(l) {
-                if (l.client_ref_id) {
-                    upcomingMap[l.client_ref_id] = (upcomingMap[l.client_ref_id] || 0) + 1;
-                }
-            });
-        } catch (e) {
-            console.error('Failed to fetch upcoming appointments:', e);
-        }
-        try {
-            var lastVisitRes = await db.from('leads').select('client_ref_id, requested_date, status')
-                .eq('status', 'confirmed').order('requested_date', { ascending: false });
-            var confirmedLeads = lastVisitRes.data || [];
-            confirmedLeads.forEach(function(l) {
-                if (l.client_ref_id && !lastVisitMap[l.client_ref_id]) {
-                    lastVisitMap[l.client_ref_id] = l.requested_date;
-                }
-            });
-        } catch (e) {
-            console.error('Failed to fetch last visit dates:', e);
-        }
+  function renderClients() {
         var grid = document.getElementById('clientGrid');
         var search = document.getElementById('clientSearch');
         var term = (search ? search.value : '') || '';
@@ -451,9 +444,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     '<span class="client-profile-notes">' + escapeHtml(shortNotes) + '</span></div></div>';
             }).join('');
             if (!profiles.length) profilesHtml = '<p class="history-empty">No profiles yet.</p>';
-            var upcomingCount = upcomingMap[client.id] || 0;
+            var upcomingCount = clientUpcomingMap[client.id] || 0;
             var upcomingHtml = upcomingCount > 0 ? '<div class="client-upcoming">Upcoming: ' + upcomingCount + ' appointment' + (upcomingCount > 1 ? 's' : '') + '</div>' : '';
-            var lastVisit = lastVisitMap[client.id];
+            var lastVisit = clientLastVisitMap[client.id];
             var lastVisitHtml = lastVisit ? '<div class="client-last-visit">Last visit: ' + new Date(lastVisit + 'T00:00:00').toLocaleDateString() + '</div>' : '';
             var card = document.createElement('div');
             card.className = 'profile-card';
@@ -468,6 +461,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 '<div class="card-actions-row">' +
                     '<button class="action-btn-outline" data-action="edit-client" data-id="' + client.id + '">Edit</button>' +
                     '<button class="action-btn-primary" data-action="add-profile" data-id="' + client.id + '">+ Profile</button>' +
+                    '<button class="action-btn-book" data-action="book-client" data-id="' + client.id + '">Book</button>' +
                 '</div>';
             grid.appendChild(card);
         });
@@ -487,6 +481,12 @@ document.addEventListener('DOMContentLoaded', function() {
             if (addBtn) {
                 var client = clients.find(function(c) { return c.id === addBtn.dataset.id; });
                 if (client) openProfileModal({}, client);
+                return;
+            }
+            var bookBtn = e.target.closest('.action-btn-book[data-action="book-client"]');
+            if (bookBtn) {
+                var bookClient = clients.find(function(c) { return c.id === bookBtn.dataset.id; });
+                if (bookClient) openNewApptModal({ clientId: bookClient.id });
             }
         });
     }
@@ -594,7 +594,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('profileId').value = profile.id || '';
         document.getElementById('profileClientId').value = client.id || '';
         document.getElementById('profName').value = profile.name || '';
-        document.getElementById('profClientId').value = profile.client_id || '';
+        document.getElementById('profClientCode').value = client.client_id || profile.client_id || '';
         document.getElementById('profPhone').value = client.phone || profile.phone || '';
         document.getElementById('profEmail').value = client.email || profile.email || '';
         document.getElementById('profNotes').value = profile.notes || '';
@@ -634,7 +634,7 @@ document.addEventListener('DOMContentLoaded', function() {
             var clientRefId = document.getElementById('profileClientId').value;
             var payload = {
                 name: document.getElementById('profName').value,
-                client_id: document.getElementById('profClientId').value || null,
+                client_id: document.getElementById('profClientCode').value || null,
                 phone: phone,
                 email: document.getElementById('profEmail').value || null,
                 notes: document.getElementById('profNotes').value,
@@ -1174,6 +1174,23 @@ var html = '<div class="scheduler-header">' +
         });
     }
 
+    async function openNewApptModal(opts) {
+        opts = opts || {};
+        await loadClients();
+        populateClientDropdown();
+        var modal = document.getElementById('newApptModal');
+        modal.style.display = 'block';
+        setupModalFocus(modal);
+        document.getElementById('newApptDate').value = '';
+        document.getElementById('newApptTime').value = '';
+        document.getElementById('newApptTimeSection').style.display = 'none';
+        initNewApptPickers();
+        if (opts.clientId) {
+            var select = document.getElementById('newApptClientId');
+            if (select) select.value = opts.clientId;
+        }
+    }
+
     async function openNewApptFromTimeSlot(dateStr, timeStr) {
         await loadClients();
         var modal = document.getElementById('newApptModal');
@@ -1339,14 +1356,7 @@ var html = '<div class="scheduler-header">' +
     var newApptSelectedTime = null;
 
     document.getElementById('newApptBtn').addEventListener('click', async function() {
-        await loadClients();
-        var modal = document.getElementById('newApptModal');
-        modal.style.display = 'block';
-        setupModalFocus(modal);
-        document.getElementById('newApptDate').value = '';
-        document.getElementById('newApptTime').value = '';
-        document.getElementById('newApptTimeSection').style.display = 'none';
-        initNewApptPickers();
+        openNewApptModal();
     });
 
     document.getElementById('closeNewApptModal').addEventListener('click', function() {
