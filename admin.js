@@ -460,7 +460,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 '<div class="client-profiles-list">' + profilesHtml + '</div>' +
                 '<div class="card-actions-row">' +
                     '<button class="action-btn-outline" data-action="edit-client" data-id="' + client.id + '">Edit</button>' +
-                    '<button class="action-btn-primary" data-action="add-profile" data-id="' + client.id + '">+ Profile</button>' +
                     '<button class="action-btn-book" data-action="book-client" data-id="' + client.id + '">Book</button>' +
                 '</div>';
             grid.appendChild(card);
@@ -476,11 +475,9 @@ document.addEventListener('DOMContentLoaded', function() {
             var row = e.target.closest('.client-profile-mini[data-action="open-profile"]');
             if (row) { openProfileModalById(row.dataset.id); return; }
             var editBtn = e.target.closest('.action-btn-outline[data-action="edit-client"]');
-            if (editBtn) { openClientModalById(editBtn.dataset.id); return; }
-            var addBtn = e.target.closest('.action-btn-primary[data-action="add-profile"]');
-            if (addBtn) {
-                var client = clients.find(function(c) { return c.id === addBtn.dataset.id; });
-                if (client) openProfileModal({}, client);
+            if (editBtn) {
+                var editClient = clients.find(function(c) { return c.id === editBtn.dataset.id; });
+                if (editClient) openProfileModal(editClient, editClient, 'client');
                 return;
             }
             var bookBtn = e.target.closest('.action-btn-book[data-action="book-client"]');
@@ -491,123 +488,56 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // --- Client Modal ---
-    var clientModal = document.getElementById('clientModal');
-    var clientForm = document.getElementById('clientForm');
-
-    document.getElementById('createClientBtn').addEventListener('click', function() { openClientModal({}); });
-    document.getElementById('closeClientModal').addEventListener('click', function() { clientModal.style.display = 'none'; });
-
-    window.openClientModal = function(client) {
-        client = client || {};
-        document.getElementById('clientModalTitle').textContent = client.id ? 'Edit Client' : 'Create New Client';
-        document.getElementById('clientModalIdBadge').textContent = 'ID: ' + (client.id ? client.id.substring(0, 8) : 'NEW');
-        document.getElementById('clientId').value = client.id || '';
-        document.getElementById('clientName').value = client.owner_name || '';
-        document.getElementById('clientPhone').value = client.phone || '';
-        document.getElementById('clientEmail').value = client.email || '';
-        document.getElementById('deleteClientBtn').style.display = client.id ? 'block' : 'none';
-        clientModal.style.display = 'block';
-        setupModalFocus(clientModal);
-    };
-
-    window.openClientModalById = async function(id) {
-        var result = await db.from('clients').select('*').eq('id', id).single();
-        if (result.data) openClientModal(result.data);
-    };
-
-   clientForm.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        var clientName = document.getElementById('clientName').value.trim();
-        if (!clientName) { showToast('Client name is required.', 'error'); return; }
-        var phone = document.getElementById('clientPhone').value;
-        if (!isValidPhoneNumber(phone)) { showToast('Invalid phone number.', 'error'); return; }
-        var saveBtn = document.getElementById('saveClientBtn');
-        var originalText = saveBtn ? saveBtn.textContent : '';
-        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
-        try {
-            var id = document.getElementById('clientId').value;
-            var payload = {
-                owner_name: document.getElementById('clientName').value,
-                phone: phone,
-                email: document.getElementById('clientEmail').value || null
-            };
-            if (id) {
-                await db.from('clients').update(payload).eq('id', id);
-            } else {
-                var newCode = '';
-                var attempts = 0;
-                var codeExists = true;
-                while (codeExists && attempts < 10) {
-                    newCode = String(Math.floor(100000 + Math.random() * 900000));
-                    var check = await db.from('clients').select('id').eq('client_id', newCode).single();
-                    codeExists = !(!check.data || check.error);
-                    attempts++;
-                }
-                if (!codeExists) {
-                    showToast('Failed to generate unique client code. Please try again.', 'error');
-                    return;
-                }
-                payload.client_id = newCode;
-                await db.from('clients').insert([payload]);
-            }
-            await loadClients();
-            renderClients();
-            clientModal.style.display = 'none';
-            showToast('Client saved!', 'success');
-        } catch (err) {
-            showToast('Error: ' + err.message, 'error');
-        } finally {
-            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = originalText; }
-        }
-    });
-
-    document.getElementById('deleteClientBtn').addEventListener('click', async function() {
-        var id = document.getElementById('clientId').value;
-        if (!id) return;
-        var ok = await showConfirm('Delete this client, all their profiles, and unlink them from leads? This action can be undone by soft-deleting leads.');
-        if (!ok) return;
-        try {
-            await db.from('clients').delete().eq('id', id);
-            await loadClients();
-            renderClients();
-            clientModal.style.display = 'none';
-            showToast('Client deleted.', 'success');
-        } catch (err) {
-            showToast('Error: ' + err.message, 'error');
-        }
-    });
-
-    // --- Profile Modal ---
+    // --- Profile Modal (handles both client and profile mode) ---
     var profileModal = document.getElementById('profileModal');
     var profileForm = document.getElementById('profileForm');
 
     document.getElementById('closeProfileModal').addEventListener('click', function() { profileModal.style.display = 'none'; });
 
-    window.openProfileModal = function(profile, client) {
+    window.openProfileModal = function(profile, client, mode) {
         profile = profile || {};
         client = client || {};
-        document.getElementById('profileModalTitle').textContent = profile.id ? 'Edit Profile: ' + profile.name : 'Add Profile to ' + (client.owner_name || 'Client');
-        document.getElementById('profileIdBadge').textContent = 'Profile ID: ' + (profile.id ? profile.id.substring(0, 8) : 'NEW');
-        var clientCode = client.client_id || client.client_code || 'N/A';
-        document.getElementById('profileClientIdBadge').textContent = 'Client: ' + clientCode;
+        mode = mode || (profile.id ? 'profile' : (client.owner_name ? 'client' : 'client'));
+        document.getElementById('profMode').value = mode;
         document.getElementById('profileId').value = profile.id || '';
         document.getElementById('profileClientId').value = client.id || '';
-        document.getElementById('profName').value = profile.name || '';
+        document.getElementById('profClientId').value = client.id || '';
         document.getElementById('profClientCode').value = client.client_id || profile.client_id || '';
-        document.getElementById('profPhone').value = client.phone || profile.phone || '';
-        document.getElementById('profEmail').value = client.email || profile.email || '';
-        document.getElementById('profNotes').value = profile.notes || '';
-        document.getElementById('deleteProfileBtn').style.display = profile.id ? 'block' : 'none';
-        if (profile.id) {
-            var historyEl = document.getElementById('profileHistory');
-            if (historyEl && historyEl.getAttribute('data-loaded')) {
-                // Skip re-fetching already loaded history
-            } else {
-                fetchProfileHistory(profile.id);
-            }
+
+        if (mode === 'client') {
+            document.getElementById('profileModalTitle').textContent = client.id ? 'Edit Client' : 'Create New Client';
+            document.getElementById('profileIdBadge').textContent = 'ID: ' + (client.id ? client.id.substring(0, 8) : 'NEW');
+            document.getElementById('profName').value = client.owner_name || '';
+            document.getElementById('profPhone').value = client.phone || '';
+            document.getElementById('profEmail').value = client.email || '';
+            document.getElementById('profNotes').value = '';
+            document.getElementById('saveProfileBtn').textContent = client.id ? 'Save Client' : 'Create Client';
+            document.getElementById('deleteProfileBtn').textContent = 'Delete Client';
+            document.getElementById('deleteProfileBtn').style.display = client.id ? 'block' : 'none';
+            document.getElementById('profNotesGroup').style.display = 'none';
+            document.getElementById('profHistoryGroup').style.display = 'none';
         } else {
-            document.getElementById('profileHistory').innerHTML = '<p class="history-empty">Save profile first to see history.</p>';
+            document.getElementById('profileModalTitle').textContent = profile.id ? 'Edit Profile: ' + profile.name : (client.owner_name ? 'Add Profile to ' + client.owner_name : 'Create Profile');
+            document.getElementById('profileIdBadge').textContent = 'Profile ID: ' + (profile.id ? profile.id.substring(0, 8) : 'NEW');
+            document.getElementById('profName').value = profile.name || '';
+            document.getElementById('profPhone').value = client.phone || profile.phone || '';
+            document.getElementById('profEmail').value = client.email || profile.email || '';
+            document.getElementById('profNotes').value = profile.notes || '';
+            document.getElementById('saveProfileBtn').textContent = profile.id ? 'Save Profile' : 'Create Profile';
+            document.getElementById('deleteProfileBtn').textContent = 'Delete Profile';
+            document.getElementById('deleteProfileBtn').style.display = profile.id ? 'block' : 'none';
+            document.getElementById('profNotesGroup').style.display = '';
+            document.getElementById('profHistoryGroup').style.display = '';
+            if (profile.id) {
+                var historyEl = document.getElementById('profileHistory');
+                if (historyEl && historyEl.getAttribute('data-loaded')) {
+                    // Skip re-fetching already loaded history
+                } else {
+                    fetchProfileHistory(profile.id);
+                }
+            } else {
+                document.getElementById('profileHistory').innerHTML = '<p class="history-empty">Save profile first to see history.</p>';
+            }
         }
         profileModal.style.display = 'block';
         setupModalFocus(profileModal);
@@ -622,36 +552,69 @@ document.addEventListener('DOMContentLoaded', function() {
 
    profileForm.addEventListener('submit', async function(e) {
         e.preventDefault();
+        var mode = document.getElementById('profMode').value;
         var profName = document.getElementById('profName').value.trim();
-        if (!profName) { showToast('Profile name is required.', 'error'); return; }
+        if (!profName) { showToast((mode === 'client' ? 'Client' : 'Profile') + ' name is required.', 'error'); return; }
         var phone = document.getElementById('profPhone').value;
         if (!isValidPhoneNumber(phone)) { showToast('Invalid phone number.', 'error'); return; }
         var saveBtn = document.getElementById('saveProfileBtn');
         var originalText = saveBtn ? saveBtn.textContent : '';
         if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
         try {
-            var id = document.getElementById('profileId').value;
-            var clientRefId = document.getElementById('profileClientId').value;
-            var payload = {
-                name: document.getElementById('profName').value,
-                client_id: document.getElementById('profClientCode').value || null,
-                phone: phone,
-                email: document.getElementById('profEmail').value || null,
-                notes: document.getElementById('profNotes').value,
-                client_ref_id: clientRefId || null
-            };
-            if (id) await db.from('client_profiles').update(payload).eq('id', id);
-            else await db.from('client_profiles').insert([payload]);
-            await loadClients();
-            renderClients();
-            profileModal.style.display = 'none';
-            showToast('Profile saved!', 'success');
-            if (activeLeadId) {
-                var p2 = await db.from('client_profiles').select('id').order('created_at', { ascending: false }).limit(1).single();
-                if (p2.data) {
-                    await db.from('leads').update({ profile_id: p2.data.id }).eq('id', activeLeadId);
-                    activeLeadId = null;
-                    fetchLeads();
+            if (mode === 'client') {
+                var id = document.getElementById('profileId').value;
+                var clientPayload = {
+                    owner_name: document.getElementById('profName').value,
+                    phone: phone,
+                    email: document.getElementById('profEmail').value || null
+                };
+                if (id) {
+                    await db.from('clients').update(clientPayload).eq('id', id);
+                } else {
+                    var newCode = '';
+                    var attempts = 0;
+                    var codeExists = true;
+                    while (codeExists && attempts < 10) {
+                        newCode = String(Math.floor(100000 + Math.random() * 900000));
+                        var check = await db.from('clients').select('id').eq('client_id', newCode).single();
+                        codeExists = !(!check.data || check.error);
+                        attempts++;
+                    }
+                    if (!codeExists) {
+                        showToast('Failed to generate unique client code. Please try again.', 'error');
+                        return;
+                    }
+                    clientPayload.client_id = newCode;
+                    await db.from('clients').insert([clientPayload]);
+                }
+                await loadClients();
+                renderClients();
+                profileModal.style.display = 'none';
+                showToast('Client saved!', 'success');
+            } else {
+                var profId = document.getElementById('profileId').value;
+                var clientRefId = document.getElementById('profileClientId').value;
+                var profPayload = {
+                    name: document.getElementById('profName').value,
+                    client_id: document.getElementById('profClientCode').value || null,
+                    phone: phone,
+                    email: document.getElementById('profEmail').value || null,
+                    notes: document.getElementById('profNotes').value,
+                    client_ref_id: clientRefId || null
+                };
+                if (profId) await db.from('client_profiles').update(profPayload).eq('id', profId);
+                else await db.from('client_profiles').insert([profPayload]);
+                await loadClients();
+                renderClients();
+                profileModal.style.display = 'none';
+                showToast('Profile saved!', 'success');
+                if (activeLeadId) {
+                    var p2 = await db.from('client_profiles').select('id').order('created_at', { ascending: false }).limit(1).single();
+                    if (p2.data) {
+                        await db.from('leads').update({ profile_id: p2.data.id }).eq('id', activeLeadId);
+                        activeLeadId = null;
+                        fetchLeads();
+                    }
                 }
             }
         } catch (err) {
@@ -662,18 +625,33 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     document.getElementById('deleteProfileBtn').addEventListener('click', async function() {
+        var mode = document.getElementById('profMode').value;
         var id = document.getElementById('profileId').value;
         if (!id) return;
-        var ok = await showConfirm('Delete this profile?');
-        if (!ok) return;
-        try {
-            await db.from('client_profiles').delete().eq('id', id);
-            await loadClients();
-            renderClients();
-            profileModal.style.display = 'none';
-            showToast('Profile deleted.', 'success');
-        } catch (err) {
-            showToast('Error: ' + err.message, 'error');
+        if (mode === 'client') {
+            var ok = await showConfirm('Delete this client, all their profiles, and unlink them from leads? This action can be undone by soft-deleting leads.');
+            if (!ok) return;
+            try {
+                await db.from('clients').delete().eq('id', id);
+                await loadClients();
+                renderClients();
+                profileModal.style.display = 'none';
+                showToast('Client deleted.', 'success');
+            } catch (err) {
+                showToast('Error: ' + err.message, 'error');
+            }
+        } else {
+            var ok2 = await showConfirm('Delete this profile?');
+            if (!ok2) return;
+            try {
+                await db.from('client_profiles').delete().eq('id', id);
+                await loadClients();
+                renderClients();
+                profileModal.style.display = 'none';
+                showToast('Profile deleted.', 'success');
+            } catch (err) {
+                showToast('Error: ' + err.message, 'error');
+            }
         }
     });
 

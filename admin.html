@@ -242,7 +242,6 @@
                             <h2>Clients</h2>
                             <p>Manage your client directory.</p>
                         </div>
-                        <button id="createClientBtn" class="cta-button-small">+ Create New Client</button>
                     </header>
                     <div class="fur-index-search">
                         <input type="text" id="clientSearch" placeholder="Search by name, phone, email, or client code..." class="search-input">
@@ -474,56 +473,21 @@
         </div>
     </div>
 
-    <!-- Client Modal -->
-    <div id="clientModal" class="modal" style="display: none;" tabindex="-1">
-        <div class="modal-content form-card" style="max-width: 600px;">
-            <button class="close-btn" id="closeClientModal">&times;</button>
-            <div class="lively-modal">
-                <div class="modal-hero" style="background: var(--primary); padding: 30px;">
-                    <h2 id="clientModalTitle">Client Details</h2>
-                    <span id="clientModalIdBadge" class="hero-status" style="font-family: monospace;">ID: NEW</span>
-                </div>
-                <form id="clientForm" class="modal-sections" style="display: block; padding: 30px;">
-                    <input type="hidden" id="clientId">
-                    <div class="form-group">
-                        <label>Client Name <span class="required">*</span></label>
-                        <input type="text" id="clientName" required>
-                    </div>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label>Phone Number <span class="required">*</span></label>
-                            <input type="tel" id="clientPhone" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Email Address</label>
-                            <input type="email" id="clientEmail">
-                        </div>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 20px;">
-                        <button type="submit" class="admin-btn" id="saveClientBtn">Save Client</button>
-                        <button type="button" class="admin-btn delete" id="deleteClientBtn" style="display: none;">Delete Client</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Client Profile Modal -->
+    <!-- Client / Profile Modal -->
     <div id="profileModal" class="modal" style="display: none;" tabindex="-1">
         <div class="modal-content form-card" style="max-width: 650px;">
             <button class="close-btn" id="closeProfileModal">&times;</button>
             <div class="lively-modal">
                 <div class="modal-hero" style="background: var(--primary); padding: 30px;">
                     <h2 id="profileModalTitle">Create Profile</h2>
-                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
-                        <span id="profileIdBadge" class="hero-status" style="font-family: monospace; background: rgba(0,0,0,0.1); color: white; border: 1px solid rgba(255,255,255,0.3);">ID: NEW</span>
-                        <span id="profileClientIdBadge" class="hero-status" style="font-family: monospace; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">Client: NEW</span>
-                    </div>
+                    <span id="profileIdBadge" class="hero-status" style="font-family: monospace; background: rgba(0,0,0,0.1); color: white; border: 1px solid rgba(255,255,255,0.3);">ID: NEW</span>
                 </div>
                 <form id="profileForm" class="modal-sections" style="display: block; padding: 30px;">
                     <input type="hidden" id="profileId">
                     <input type="hidden" id="profileClientId">
                     <input type="hidden" id="profClientCode">
+                    <input type="hidden" id="profClientId">
+                    <input type="hidden" id="profMode" value="profile">
                     <div class="form-group">
                         <label>Name <span class="required">*</span></label>
                         <input type="text" id="profName" required>
@@ -538,11 +502,11 @@
                             <input type="email" id="profEmail">
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" id="profNotesGroup">
                         <label>Notes</label>
                         <textarea id="profNotes" rows="3"></textarea>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" id="profHistoryGroup">
                         <label>Appointment History</label>
                         <div id="profileHistory" class="profile-history-list">
                             <p class="history-loading">Loading history...</p>

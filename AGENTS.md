@@ -60,8 +60,7 @@ Both `utils.js` (frontend) and `api/_utils/duration.js` (server) share this mapp
 #### Modal System
 All modals share the `.modal` class with backdrop-click-to-close (admin.js). Types:
 - `#leadModal` — lead detail view (read-only)
-- `#clientModal` — create/edit client record
-- `#profileModal` — create/edit client profile with tattoo history
+- `#profileModal` — dual-purpose: create/edit client record or client profile with tattoo history (mode determined by `profMode` hidden field: `'client'` or `'profile'`)
 - `#bookFromIndexModal` — book appointment from client profile
 - `#newApptModal` — create new confirmed appointment with calendar/time pickers
 - `#confirmModal` — reusable confirmation dialog
