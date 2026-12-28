@@ -557,6 +557,12 @@ document.addEventListener('DOMContentLoaded', function() {
         openProfileModal(p.data, c.data || {});
     };
 
+    // --- Clients panel: create-new-client button (save flow handles insert when profileId is empty) ---
+    var addClientBtn = document.getElementById('addClientBtn');
+    if (addClientBtn) addClientBtn.addEventListener('click', function() {
+        openProfileModal({}, {}, 'client');
+    });
+
     // --- Profile picture: preview + upload ---
     async function renderProfilePic(url) {
         var img = document.getElementById('profPicPreview');
@@ -1709,9 +1715,10 @@ var html = '<div class="scheduler-header">' +
         var siteMgmtLoading = document.getElementById('siteMgmtLoading');
         if (siteMgmtLoading) siteMgmtLoading.style.display = 'block';
         var mgmtTabs = document.querySelector('.mgmt-tabs');
-        var mgmtPanels = document.querySelectorAll('.mgmt-panel');
         if (mgmtTabs) mgmtTabs.style.display = 'none';
-        mgmtPanels.forEach(function(p) { p.style.display = 'none'; });
+        // Panels are visibility-controlled by the .active class + CSS only. Do NOT
+        // set inline display:none here: the tab-click handler toggles classes only,
+        // so a lingering inline style would permanently hide the panels (and their buttons).
         
         siteMgmtActive = true;
         Promise.all([

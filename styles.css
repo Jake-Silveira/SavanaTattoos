@@ -354,8 +354,18 @@ input:focus, select:focus, textarea:focus, .mgmt-input:focus, .mgmt-textarea:foc
 }
 .hero-actions {
     display: flex;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
+}
+/* Keep the four hero CTAs on a single row on desktop: trim padding/type so
+   they fit the ~576px hero-content column instead of wrapping raggedly. */
+.hero-actions .cta-button {
+    padding: 9px 18px;
+    font-size: 0.85rem;
+}
+.hero-actions .secondary-button {
+    padding: 10px 18px;
+    font-size: 0.85rem;
 }
 .hero-main-img {
     border-radius: var(--radius-xl);
@@ -646,7 +656,7 @@ input:focus, select:focus, textarea:focus, .mgmt-input:focus, .mgmt-textarea:foc
     grid-template-columns: 1fr;
     gap: 24px;
     margin-top: 32px;
-    justify-content: center;
+    justify-items: center; /* center the card within the full-width track (justify-content only aligns tracks, which is a no-op here) */
 }
 .contact-card {
     background: var(--bg-card);
@@ -1096,6 +1106,14 @@ input:focus, select:focus, textarea:focus, .mgmt-input:focus, .mgmt-textarea:foc
 .admin-body {
     display: flex;
     min-height: 100vh;
+}
+
+/* body.admin-body is a flex container; #dashboardSection is a flex item. Without
+   flex/width it collapses to content width instead of filling the viewport. */
+#dashboardSection {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
 }
 
 /* === Login === */
