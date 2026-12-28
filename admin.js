@@ -332,8 +332,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     var confirmBtn = target.closest('[data-action="confirm-lead"]');
                     if (confirmBtn) {
                         (async function() {
-                            await db.from('leads').update({ status: 'confirmed', confirmed_time: new Date().toISOString() }).eq('id', confirmBtn.dataset.id);
-                            var lead = leads.find(function(l) { return l.id === confirmBtn.dataset.id; });
+                            var lObj = leads.find(function(l) { return l.id === confirmBtn.dataset.id; });
+                            var tVal = lObj && lObj.requested_time ? (lObj.requested_time.length === 5 ? lObj.requested_time + ':00' : lObj.requested_time) : '09:00:00';
+                            await db.from('leads').update({ status: 'confirmed', confirmed_time: tVal }).eq('id', confirmBtn.dataset.id);
+                            var lead = lObj;
                             if (lead) lead.status = 'confirmed';
                             if (lead) triggerConfirmedEmail(lead);
                             fetchLeads();
