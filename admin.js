@@ -641,15 +641,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 } else {
                     var newCode = '';
                     var attempts = 0;
-                    var codeExists = true;
-                    while (codeExists && attempts < 10) {
+                    var taken = true;
+                    while (taken && attempts < 10) {
                         newCode = String(Math.floor(100000 + Math.random() * 900000));
-                        var check = await db.from('clients').select('id').eq('client_id', newCode).single();
-                        codeExists = !(!check.data || check.error);
+                        var check = await db.from('clients').select('id').eq('client_id', newCode).maybeSingle();
+                        taken = !!check.data; // a row came back -> that code is already in use
                         attempts++;
                     }
-                    if (!codeExists) {
-                        showToast('Failed to generate unique client code. Please try again.', 'error');
+                    if (taken) { // 10 attempts all collided
+                        showToast('Failed to generate a unique client code. Please try again.', 'error');
                         return;
                     }
                     clientPayload.client_id = newCode;
