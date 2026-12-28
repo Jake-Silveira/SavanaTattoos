@@ -170,6 +170,14 @@
                 <p style="color: var(--text-muted); margin-top: 8px;">Tell us about your tattoo idea and we'll get you scheduled!</p>
             </div>
             <form id="leadForm">
+                <div class="form-group" style="padding: 12px 32px 0;">
+                    <label for="returningClientId">Returning client? <span style="color: var(--text-muted); font-weight: 400;">Enter your 6-digit ID to pull up your history.</span></label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="returningClientId" inputmode="numeric" maxlength="6" placeholder="e.g. 482913" style="flex: 1;">
+                        <button type="button" id="returningLookupBtn" style="padding: 10px 18px; background: var(--primary); color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; white-space: nowrap;">Look Up</button>
+                    </div>
+                    <div id="returningResult" style="display: none; margin-top: 8px;"></div>
+                </div>
                 <div class="form-grid" style="padding: 20px 32px;">
                     <div class="form-group">
                         <label for="client_name">First Name <span class="required">*</span></label>

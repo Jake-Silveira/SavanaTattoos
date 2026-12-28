@@ -369,6 +369,72 @@ document.addEventListener('DOMContentLoaded', () => {
     initFlash();
 
     // --- Form Submission ---
+    // --- Returning client lookup (via the rate-limited /api/profiles endpoint) ---
+    (function() {
+        var lookupBtn = document.getElementById('returningLookupBtn');
+        var idInput = document.getElementById('returningClientId');
+        var resultEl = document.getElementById('returningResult');
+        if (!lookupBtn || !idInput || !resultEl) return;
+
+        window.__returningClient = null;
+
+        function esc(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function showResult(html) {
+            resultEl.innerHTML = html;
+            resultEl.style.display = 'block';
+        }
+
+        lookupBtn.addEventListener('click', async function() {
+            var code = idInput.value.trim();
+            if (!/^\d{6}$/.test(code)) {
+                showResult('<p class="status-message error">Please enter the 6-digit client ID.</p>');
+                return;
+            }
+            lookupBtn.disabled = true;
+            lookupBtn.textContent = 'Looking up...';
+            try {
+                var resp = await fetch('/api/profiles?client_id=' + encodeURIComponent(code));
+                if (resp.status === 404) {
+                    showResult('<p class="status-message">No profile found for that ID — no worries, just fill out the form as a new client.</p>');
+                    return;
+                }
+                if (resp.status === 429) {
+                    showResult('<p class="status-message error">Too many lookups — please wait a few minutes and try again.</p>');
+                    return;
+                }
+                if (!resp.ok) throw new Error('Lookup failed (' + resp.status + ')');
+                var json = await resp.json();
+                var client = json.client || {};
+                var profiles = json.profiles || [];
+                var leads = json.leads || []; // newest first (API orders by created_at desc)
+                window.__returningClient = { code: code, client: client, profiles: profiles, leads: leads };
+
+                // Prefill any empty fields from the client record
+                var nameField = document.getElementById('client_name');
+                var emailField = document.getElementById('email');
+                var phoneField = document.getElementById('phone');
+                if (client.owner_name && nameField && !nameField.value) nameField.value = client.owner_name;
+                if (client.email && emailField && !emailField.value) emailField.value = client.email;
+                if (client.phone && phoneField && !phoneField.value) phoneField.value = client.phone;
+
+                var last = leads[0];
+                var html = '<p style="margin: 0 0 6px;"><strong>Welcome back' + (client.owner_name ? ', ' + esc(client.owner_name) : '') + '!</strong></p>';
+                if (last) html += '<p style="margin: 0 0 6px;">Last visit: ' + esc(last.requested_date) + ' — ' + esc(last.service || 'appointment') + '</p>';
+                if (profiles.length) html += '<p style="margin: 0 0 6px;">' + profiles.length + ' saved tattoo profile' + (profiles.length > 1 ? 's' : '') + ' on file.</p>';
+                html += '<p style="margin: 0;">Your details are pre-filled below — just pick a date &amp; time.</p>';
+                showResult(html);
+            } catch (err) {
+                showResult('<p class="status-message error">' + esc(err.message) + '</p>');
+            } finally {
+                lookupBtn.disabled = false;
+                lookupBtn.textContent = 'Look Up';
+            }
+        });
+    })();
+
     leadForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -399,6 +465,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const message = document.getElementById('message').value;
+        // Returning-client context (set by the lookup above) rides along in the message
+        let finalMessage = message;
+        if (window.__returningClient) {
+            const note = 'Returning client (ID ' + window.__returningClient.code + ')';
+            finalMessage = message ? note + ' — ' + message : note;
+        }
         if (message && message.length > 500) {
             showStatus('Additional notes are too long (max 500 characters).', 'error');
             setLoading(false);
@@ -415,7 +487,7 @@ document.addEventListener('DOMContentLoaded', () => {
             service: service,
             body_placement: document.getElementById('body_placement').value || null,
             size: sizeCategory,
-            message: message,
+            message: finalMessage,
             requested_date: selectedDate,
             requested_time: selectedTime,
             duration_minutes: getSuggestedDuration(service, sizeCategory, null),
@@ -439,6 +511,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             showStatus('Success! We have received your inquiry. We will contact you soon!', 'success');
             leadForm.reset();
+            // Clear the returning-client lookup UI for the next visitor
+            var rcId = document.getElementById('returningClientId');
+            var rcRes = document.getElementById('returningResult');
+            if (rcId) rcId.value = '';
+            if (rcRes) { rcRes.innerHTML = ''; rcRes.style.display = 'none'; }
+            window.__returningClient = null;
 
             setTimeout(() => {
                 closeModal();

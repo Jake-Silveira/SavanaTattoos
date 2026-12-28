@@ -530,6 +530,11 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('deleteProfileBtn').style.display = profile.id ? 'block' : 'none';
             document.getElementById('profNotesGroup').style.display = '';
             document.getElementById('profHistoryGroup').style.display = '';
+            // Profile picture: preview + upload (profile mode only, existing profiles only)
+            var picGroup = document.getElementById('profPicGroup');
+            picGroup.style.display = profile.id ? '' : 'none';
+            renderProfilePic(profile.id ? profile.profile_image_url : null);
+            document.getElementById('uploadPicBtn').onclick = function() { uploadProfilePic(); };
             if (profile.id) {
                 var historyEl = document.getElementById('profileHistory');
                 if (historyEl && historyEl.getAttribute('data-loaded')) {
@@ -551,6 +556,61 @@ document.addEventListener('DOMContentLoaded', function() {
         var c = await db.from('clients').select('*').eq('id', p.data.client_ref_id).single();
         openProfileModal(p.data, c.data || {});
     };
+
+    // --- Profile picture: preview + upload ---
+    async function renderProfilePic(url) {
+        var img = document.getElementById('profPicPreview');
+        img.removeAttribute('src');
+        img.style.display = 'none';
+        if (!url) return;
+        if (url.indexOf('http') === 0) { img.src = url; img.style.display = ''; return; }
+        // Storage path in the PRIVATE client-photos bucket -> signed URL.
+        // (getPublicUrl would 404; the admin session is authenticated, and RLS
+        // allows authenticated read on client-photos.)
+        try {
+            var res = await db.storage.from('client-photos').createSignedUrl(url, 60 * 60 * 24);
+            if (res.error || !res.data) { console.warn('[PIC] signed URL failed:', res.error); return; }
+            img.src = res.data.signedUrl;
+            img.style.display = '';
+        } catch (e) { console.warn('[PIC] preview error:', e); }
+    }
+
+    async function uploadProfilePic() {
+        var profileId = document.getElementById('profileId').value;
+        var fileInput = document.getElementById('profPicFile');
+        var btn = document.getElementById('uploadPicBtn');
+        var statusEl = document.getElementById('profPicStatus');
+        if (!profileId || !fileInput.files || !fileInput.files.length) {
+            showToast('Choose an image file first.', 'info');
+            return;
+        }
+        var file = fileInput.files[0];
+        var fd = new FormData();
+        fd.append('profile_id', profileId);
+        fd.append('file', file);
+        fd.append('fileName', file.name);
+        btn.disabled = true;
+        btn.textContent = 'Uploading...';
+        statusEl.textContent = '';
+        try {
+            var resp = await fetch('/api/profiles/upload-picture', {
+                method: 'POST',
+                headers: await getAuthHeaders(db, false), // no Content-Type: browser sets multipart boundary
+                body: fd
+            });
+            var json = await resp.json();
+            if (!resp.ok) throw new Error(json.error || ('Upload failed (' + resp.status + ')'));
+            renderProfilePic(json.path);
+            fileInput.value = '';
+            showToast('Profile picture uploaded.', 'success');
+        } catch (err) {
+            statusEl.textContent = err.message;
+            showToast('Upload failed: ' + err.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Upload';
+        }
+    }
 
    profileForm.addEventListener('submit', async function(e) {
         e.preventDefault();
@@ -631,7 +691,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var id = document.getElementById('profileId').value;
         if (!id) return;
         if (mode === 'client') {
-            var ok = await showConfirm('Delete this client, all their profiles, and unlink them from leads? This action can be undone by soft-deleting leads.');
+            var ok = await showConfirm('Permanently delete this client and all their profiles? Existing leads are unlinked (booking history stays in the studio, just not attached). This cannot be undone.');
             if (!ok) return;
             try {
                 await db.from('clients').delete().eq('id', id);
@@ -1274,6 +1334,7 @@ var html = '<div class="scheduler-header">' +
         var dateStr = lead.requested_date ? new Date(lead.requested_date + 'T00:00:00').toLocaleDateString() : 'N/A';
         var timeStr = lead.requested_time ? formatTime12(lead.requested_time) : 'N/A';
         document.getElementById('editApptDateTime').textContent = dateStr + ' ' + timeStr;
+        document.getElementById('editApptDate').value = lead.requested_date || '';
         document.getElementById('editApptMessage').textContent = lead.message || 'No customer notes';
         document.getElementById('editApptDuration').value = lead.duration_minutes || 60;
         document.getElementById('editApptStatus').value = lead.status || 'pending';
@@ -1287,19 +1348,32 @@ var html = '<div class="scheduler-header">' +
         var confirmedTime = document.getElementById('editApptTime').value;
         var duration = parseInt(document.getElementById('editApptDuration').value) || 60;
         var status = document.getElementById('editApptStatus').value;
+        var newDate = document.getElementById('editApptDate').value || dayDate.toISOString().split('T')[0];
         if (status === 'cancelled') {
             var ok = await showConfirm('Cancel this appointment?');
             if (!ok) return;
         }
+        // Reschedule guards: no past dates, no fully-blocked dates
+        var todayStr = new Date().toISOString().split('T')[0];
+        if (newDate < todayStr) {
+            showToast('Cannot reschedule to a past date.', 'error');
+            return;
+        }
+        var fullBlocked = blockedSlotsData.find(function(s) { return s.date === newDate && s.is_full_day; });
+        if (fullBlocked) {
+            showToast('Studio is fully blocked on ' + newDate + '.', 'error');
+            return;
+        }
         var startMin = timeToIdx(confirmedTime) * 30 + 480;
         var endMin = startMin + duration;
-        var activeLeads = (dailyLeads || []).filter(function(l) { return l.requested_date === dayDate.toISOString().split('T')[0] && l.status !== 'deleted' && l.id !== id; });
+        // Conflict check against ALL leads on the target date (not just the visible day)
+        var activeLeads = (leads || []).filter(function(l) { return l.requested_date === newDate && l.status !== 'deleted' && l.id !== id; });
         for (var i = 0; i < activeLeads.length; i++) {
             if (activeLeads[i].requested_time) {
                 var lStart = timeToIdx(activeLeads[i].requested_time) * 30 + 480;
                 var lEnd = lStart + (parseInt(activeLeads[i].duration_minutes) || 60);
                 if (startMin < lEnd && endMin > lStart) {
-                    showToast('Time conflict with ' + (activeLeads[i].name || 'another appointment') + ' at ' + formatTime12(activeLeads[i].requested_time), 'error');
+                    showToast('Time conflict with ' + (activeLeads[i].client_name || 'another appointment') + ' at ' + formatTime12(activeLeads[i].requested_time), 'error');
                     return;
                 }
             }
@@ -1309,6 +1383,7 @@ var html = '<div class="scheduler-header">' +
         if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
         try {
             await db.from('leads').update({
+                requested_date: newDate,
                 confirmed_time: confirmedTime + ':00',
                 duration_minutes: duration,
                 status: status
@@ -1550,19 +1625,29 @@ var html = '<div class="scheduler-header">' +
     }
 
     // --- Confirmation Email ---
-    function triggerConfirmedEmail(lead) {
-        fetch('/api/send-email', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'appointment-confirmed',
-                name: lead.client_name || lead.name,
-                email: lead.email,
-                service: lead.service,
-                date: lead.requested_date,
-                time: lead.requested_time
-            })
-        }).catch(function(err) { console.warn('Email failed:', err.message); });
+    // NOTE: appointment-confirmed requires admin auth (verifyAdmin) — send the
+    // session token, and use the field names send-email.js actually reads.
+    async function triggerConfirmedEmail(lead) {
+        try {
+            var resp = await fetch('/api/send-email', {
+                method: 'POST',
+                headers: await getAuthHeaders(db),
+                body: JSON.stringify({
+                    action: 'appointment-confirmed',
+                    owner_name: lead.client_name || 'Client',
+                    email: lead.email,
+                    service: lead.service,
+                    body_placement: lead.body_placement || undefined,
+                    size: lead.size || undefined,
+                    requested_date: lead.requested_date,
+                    confirmed_time: lead.confirmed_time || lead.requested_time,
+                    duration_minutes: lead.duration_minutes
+                })
+            });
+            if (!resp.ok) console.warn('Email failed:', resp.status);
+        } catch (err) {
+            console.warn('Email failed:', err.message);
+        }
     }
 
     // --- Search ---
