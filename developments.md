@@ -665,3 +665,37 @@ When resuming work, the recommended order is:
 10. **Add pagination** to leads and clients panels
 11. **Add CSRF protection** to admin API routes
 12. **Add export functionality** for leads data (CSV/Excel)
+
+---
+
+## Production Readiness Audit (2026-12-28)
+
+Source: NUC-delegated parity audit (claude-sonnet-4-5 via FreeLLMAPI) + independent local verification. Full reports: `~/.hermes/cache/scratch/savana-audit/` (gap-report.md, schema.sql, provisioning-checklist.md).
+
+### Verified gaps (confirmed missing)
+Admin UI — these IDs exist in Appoint/admin.js, zero hits in savana/admin.js:
+- `editCalendarGrid` — scheduler calendar grid
+- `bookFromIndexModal` — book from client index
+- `editProfilePic` — profile picture upload
+- `deleteClientBtn` — client deletion
+- `newReviewOrder` — review ordering
+
+Public site — in Appoint/script.js, zero hits in savana:
+- `clientLookup` — returning-client 6-digit ID lookup flow
+
+Backlog items in this file (Next Session Plan #6–#12) remain valid and are the implementation targets.
+
+### Audit corrections (verified against this repo — do NOT act on these)
+- "Client Profiles panel missing" — FALSE: `#client-indexPanel` exists with `fetchProfileHistory` + `client_id` search (see Resolved). The gap is Appoint's richer profile *features*, not the panel.
+- "Port feedback.js" — NOT needed: admin feedback UI already exists (admin.js, direct DB calls); `api/feedback.js` was deliberately removed as dead code 2026-06-26. Only port if a public feedback form is added (none exists).
+- "Port profiles.js" — revive only as the lookup endpoint for the returning-client flow if needed; do NOT revive as admin CRUD (admin.js direct DB calls are the design).
+- Public direct-read pattern (script.js inserts leads; utils.js reads availability on anon key) — matches Appoint's template design (see WARNING in Appoint/database_schema.md:194-200). Not a defect; tightening options are documented there.
+
+### Blockers (Jake)
+1. Supabase not provisioned — schema.sql + provisioning checklist ready (revision pass in progress: column audit vs code, storage policies, checklist corrections).
+2. Hero image: `index.html` references `assets/hero-tattoo.jpg` — file does not exist anywhere.
+3. Real studio contact info — placeholder phone `(555) 123-4567` hardcoded at index.html:134 and as API-route defaults (STUDIO_PHONE/STUDIO_ADDRESS/STUDIO_HOURS env vars, api/booking/create.js:84, api/send-email.js:25).
+4. Vercel project not linked in this repo (no `.vercel/`); vercel CLI is installed.
+
+### Repo hygiene (done 2026-12-28)
+- Removed unpushed placeholder commit (`<short descriptive message>`); deleted orphaned `devtools/run-next.sh`; `.gitignore` += `.serena/`. Local main is 1 clean commit ahead of origin.
