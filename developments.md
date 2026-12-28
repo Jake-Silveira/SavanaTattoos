@@ -699,3 +699,13 @@ Backlog items in this file (Next Session Plan #6–#12) remain valid and are the
 
 ### Repo hygiene (done 2026-12-28)
 - Removed unpushed placeholder commit (`<short descriptive message>`); deleted orphaned `devtools/run-next.sh`; `.gitignore` += `.serena/`. Local main is 1 clean commit ahead of origin.
+
+### API workstream — DONE (2026-12-28, deleg_b0cc943d + orchestrator verification/fixes)
+Child delivered 5 files in 30s; independent verification found 5 defects, all fixed before commit:
+- **api/profiles.js** (new): public 6-digit lookup → `{client, profiles, leads}`. Child bugs fixed: leads join used nonexistent `clients.client_ref_id` (correct: `leads.client_ref_id = client.id`); no rate limiting on a brute-forceable 1M-code space (added per-IP in-memory, 30/5min — best-effort on serverless, matches template level).
+- **api/gallery-upload.js** (new): admin-only multipart upload. Child bug fixed: uploaded to nonexistent `gallery` bucket (correct: `portfolio`, per schema.sql). Added: 5MB cap, jpg/jpeg/png/webp whitelist, contentType from extension.
+- **api/keepalive.js** (new): CRON_SECRET-authed Supabase ping (free-tier pause prevention). Needs Jake: CRON_SECRET + a daily scheduler (vercel.json crons = Pro plan; else external cron). Documented in checklist §7 + .env.example.
+- **api/booking/create.js**: child added welcome-email trigger + last_activity update. Defects fixed: (1) PRE-EXISTING — `Resend` used but never imported → any booking would 500 once RESEND_API_KEY is set (lead inserted, then ReferenceError); (2) PRE-EXISTING — lead insert still wrote `owner_name`, renamed to `client_name` in the final schema → insert would fail; (3) child's welcome trigger was an `APP_URL` self-call — env var documented nowhere, and a failure 500'd the whole booking AFTER the lead insert; replaced with direct non-fatal Resend send matching the file's existing pattern.
+- **api/send-email.js**: child's `welcome-client` action was UNAUTHENTICATED (anyone could spam emails to arbitrary addresses); removed — welcome email now sent server-side by booking/create.js. Also fixed pre-existing `lead.size_category` reads (column is `size` in the final schema → emails would have shown "Not specified").
+- Backlog: #6 welcome email DONE; #8 upload API DONE (admin UI pending); #9 last_activity DONE; #11 CSRF no-gap (verifyAdmin == Appoint's JWT+admin_profiles role check; Bearer auth is CSRF-safe by design — child's skip claim verified correct).
+- Lookup contract for frontend: `GET /api/profiles?client_id=123456` → `{ client, profiles, leads }` (404 unknown code, 429 rate-limited).

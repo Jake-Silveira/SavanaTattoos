@@ -6,13 +6,16 @@ const { formatTime12 } = require('./_utils/time');
 /**
  * Unified email handler for SavanaTattoos.
  * Actions: inquiry-confirmation (public), appointment-confirmed (admin)
+ * NOTE: the welcome-client email is sent directly by api/booking/create.js
+ * (server-side event, no public endpoint needed — an unauthenticated action
+ * here would allow email spam to arbitrary addresses).
  */
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const { action, submissionId, name, owner_name, email, service, body_placement, size, confirmed_time, requested_date, duration_minutes, client_id } = req.body;
+  const { action, submissionId, name, owner_name, email, service, body_placement, size, confirmed_time, requested_date, duration_minutes } = req.body;
 
   // Admin auth required for appointment-confirmed
   if (action === 'appointment-confirmed') {
@@ -76,7 +79,7 @@ module.exports = async (req, res) => {
             <p>Thanks for reaching out! We've received your tattoo inquiry and here are the details:</p>
             <div style="background: #16213e; padding: 16px; border-radius: 8px; margin: 16px 0; border-left: 3px solid #c9a87c;">
               <p style="margin: 4px 0;"><strong>Service:</strong> ${lead.service}</p>
-              <p style="margin: 4px 0;"><strong>Size:</strong> ${lead.size_category || 'Not specified'}</p>
+              <p style="margin: 4px 0;"><strong>Size:</strong> ${lead.size || 'Not specified'}</p>
               ${lead.body_placement ? '<p style="margin: 4px 0;"><strong>Placement:</strong> ' + lead.body_placement + '</p>' : ''}
               <p style="margin: 4px 0;"><strong>Preferred Date:</strong> ${lead.requested_date}</p>
             </div>
@@ -112,12 +115,12 @@ module.exports = async (req, res) => {
                 <h2 style="color: #c9a87c;">New Inquiry from ${lead.client_name || lead.name}</h2>
                 <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
                   <tr><th style="padding: 8px; border: 1px solid #eee; text-align: left;">Service</th><td style="padding: 8px; border: 1px solid #eee;">${lead.service}</td></tr>
-                  <tr style="background: #f9f9f9;"><th style="padding: 8px; border: 1px solid #eee; text-align: left;">Size</th><td style="padding: 8px; border: 1px solid #eee;">${lead.size_category}</td></tr>
+                  <tr style="background: #f9f9f9;"><th style="padding: 8px; border: 1px solid #eee; text-align: left;">Size</th><td style="padding: 8px; border: 1px solid #eee;">${lead.size}</td></tr>
                   ${lead.body_placement ? '<tr><th style="padding: 8px; border: 1px solid #eee; text-align: left;">Placement</th><td style="padding: 8px; border: 1px solid #eee;">' + lead.body_placement + '</td></tr>' : ''}
                   <tr><th style="padding: 8px; border: 1px solid #eee; text-align: left;">Phone</th><td style="padding: 8px; border: 1px solid #eee;">${lead.phone}</td></tr>
                   <tr style="background: #f9f9f9;"><th style="padding: 8px; border: 1px solid #eee; text-align: left;">Email</th><td style="padding: 8px; border: 1px solid #eee;">${lead.email || 'N/A'}</td></tr>
                   <tr><th style="padding: 8px; border: 1px solid #eee; text-align: left;">Date</th><td style="padding: 8px; border: 1px solid #eee;">${lead.requested_date}</td></tr>
-                  <tr style="background: #f9f9f9;"><th style="padding: 8px; border: 1px solid #eee; text-align: left;">Notes</th><td style="padding: 8px; border: 1px solid #eee;">${lead.message || 'None'}</td></tr>
+                  <tr><th style="padding: 8px; border: 1px solid #eee; text-align: left;">Notes</th><td style="padding: 8px; border: 1px solid #eee;">${lead.message || 'None'}</td></tr>
                 </table>
               </div>
             `

@@ -2,6 +2,7 @@ const { createClient } = require('@supabase/supabase-js');
 const { verifyAdmin } = require('../_utils/auth');
 const { calculateDuration } = require('../_utils/duration');
 const { formatTime12 } = require('../_utils/time');
+const { Resend } = require('resend'); // was missing — confirmation emails threw ReferenceError
 
 module.exports = async (req, res) => {
   const supabaseUrl = process.env.SUPABASE_URL;
@@ -46,15 +47,34 @@ module.exports = async (req, res) => {
 
       if (clientError) throw clientError;
       finalClientId = clientData.id;
+
+      // Welcome email — direct Resend send (mirrors the confirmation-email pattern
+      // below). Never fatal: a booking must not fail because email failed.
+      // (Previously an APP_URL self-call: undocumented env var, and a failure
+      // here 500'd the whole booking after the lead was already inserted.)
+      if (process.env.RESEND_API_KEY && clientData.email) {
+        try {
+          const resend = new Resend(process.env.RESEND_API_KEY);
+          await resend.emails.send({
+            from: process.env.FROM_EMAIL || 'Savana Tattoos <onboarding@resend.dev>',
+            to: clientData.email,
+            subject: 'Welcome to Savana Tattoos',
+            html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6; padding: 25px; background: #1a1a2e; color: #e0e0e0; border-radius: 12px;"><h1 style="color: #c9a87c; text-align: center;">Welcome to Savana Tattoos</h1><p>Hi <strong>${clientData.owner_name}</strong>,</p><p>We're thrilled to have you as part of our studio family. Your client ID is <strong>${clientData.client_id}</strong>. Keep this number handy for future bookings and inquiries.</p><p>We look forward to working with you on your tattoo journey.</p><p style="margin-top: 20px;">Best,<br>The Savana Tattoos Team</p></div>`
+          });
+        } catch (emailErr) {
+          console.error('[CREATE] Welcome email failed (booking still saved):', emailErr.message);
+        }
+      }
     }
 
     // Calculate duration
     let duration = calculateDuration(service, size, null, duration_minutes);
 
     // Insert lead as confirmed
+    // NOTE: column is client_name (schema.sql final); was owner_name pre-revision.
     const leadData = {
       name: name || 'Walk-in',
-      owner_name: name || 'Walk-in',
+      client_name: name || 'Walk-in',
       phone: phone || 'N/A',
       email: email || null,
       service: service,
@@ -77,6 +97,14 @@ module.exports = async (req, res) => {
       .single();
 
     if (leadError) throw leadError;
+
+    // Update last_activity if linked to a profile
+    if (finalProfileId) {
+        await supabase
+            .from('client_profiles')
+            .update({ last_activity: new Date().toISOString() })
+            .eq('id', finalProfileId);
+    }
 
     // Send confirmation email
     const resendKey = process.env.RESEND_API_KEY;
@@ -102,7 +130,7 @@ module.exports = async (req, res) => {
             <p style="color: #a8885c; margin: 4px 0 0;">Appointment Confirmed!</p>
           </div>
           <div style="padding: 25px; background: #fafafa; border-radius: 0 0 12px 12px;">
-            <p>Hi <strong>${lead.owner_name || lead.name}</strong>,</p>
+            <p>Hi <strong>${lead.client_name || lead.name}</strong>,</p>
             <p>Your appointment has been confirmed:</p>
             <div style="background: white; padding: 16px; border-radius: 8px; margin: 16px 0; border-left: 3px solid #c9a87c;">
               <p style="margin: 4px 0;"><strong>Date:</strong> ${formattedDate}</p>
@@ -127,7 +155,7 @@ module.exports = async (req, res) => {
         try {
           await resend.emails.send({
             from: fromEmail, to: process.env.ADMIN_EMAIL,
-            subject: 'Appointment confirmed (no client email): ' + (lead.owner_name || 'Walk-in'),
+            subject: 'Appointment confirmed (no client email): ' + (lead.client_name || 'Walk-in'),
             html: '<p>Appointment created but client email was missing.</p>'
           });
         } catch (err) { console.error('[CREATE] Admin fallback failed:', err.message); }
