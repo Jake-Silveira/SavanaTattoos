@@ -73,7 +73,6 @@ module.exports = async (req, res) => {
     // Insert lead as confirmed
     // NOTE: column is client_name (schema.sql final); was owner_name pre-revision.
     const leadData = {
-      name: name || 'Walk-in',
       client_name: name || 'Walk-in',
       phone: phone || 'N/A',
       email: email || null,
