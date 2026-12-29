@@ -1347,6 +1347,9 @@ var html = '<div class="scheduler-header">' +
         document.getElementById('editApptDuration').value = lead.duration_minutes || 60;
         document.getElementById('editApptStatus').value = lead.status || 'pending';
         populateTimeSelects('editApptTime', STUDIO_START_HOUR, STUDIO_END_HOUR);
+        var editTimeEl = document.getElementById('editApptTime');
+        var curTime = lead.requested_time || lead.confirmed_time || '';
+        if (editTimeEl && curTime) editTimeEl.value = curTime.substring(0, 5);
         document.getElementById('editApptPopover').style.display = 'flex';
     }
 
@@ -1392,6 +1395,7 @@ var html = '<div class="scheduler-header">' +
         try {
             await db.from('leads').update({
                 requested_date: newDate,
+                requested_time: confirmedTime + ':00',
                 confirmed_time: confirmedTime + ':00',
                 duration_minutes: duration,
                 status: status

@@ -534,7 +534,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function setLoading(isLoading) {
         submitBtn.disabled = isLoading;
         spinner.style.display = isLoading ? 'inline-block' : 'none';
-        submitBtn.querySelector('.btn-text').textContent = isLoading ? 'Submitting...' : 'Book Consultation';
+        submitBtn.querySelector('.btn-text').textContent = isLoading ? 'Submitting...' : 'Request Booking';
     }
 
     function showStatus(message, type) {
