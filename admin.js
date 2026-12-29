@@ -1007,7 +1007,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 var durLabel = dur >= 60 ? Math.round(dur / 60) + 'hr' : dur + 'min';
                 colHtml += '<div class="appt-card" data-action="edit-appt" data-id="' + lead.id + '">' +
                     '<div class="appt-time">' + escapeHtml(timeStr) + '</div>' +
-                    '<div class="appt-client">' + escapeHtml(lead.name || 'Unknown') + '</div>' +
+                    '<div class="appt-client">' + escapeHtml(lead.client_name || 'Unknown') + '</div>' +
                     '<div class="appt-service">' + escapeHtml(lead.service || '') + '</div>' +
                     '<span class="appt-duration">' + durLabel + '</span>' +
                     '<span class="status-badge status-' + escapeHtml(lead.status) + '" style="font-size:0.65rem;padding:1px 4px;">' + escapeHtml(lead.status) + '</span>' +
@@ -1121,7 +1121,7 @@ var html = '<div class="scheduler-header">' +
             apptCards += '<div class="appt-card day-appt-card ' + escapeHtml(lead.status) + '" data-action="edit-appt" data-id="' + lead.id + '" style="top:' + topPos + 'px;height:' + cardHeight + 'px;">' +
                 '<div class="appt-time">' + (lead.requested_time ? formatTime12(lead.requested_time) : '') + '</div>' +
                 '<div class="appt-details">' +
-                    '<div class="appt-client">' + escapeHtml(lead.name || 'Unknown') + '</div>' +
+                    '<div class="appt-client">' + escapeHtml(lead.client_name || 'Unknown') + '</div>' +
                     '<div class="appt-service">' + escapeHtml(lead.service || '') + (lead.size ? ' - ' + escapeHtml(lead.size) : '') + '</div>' +
                     '<span class="appt-duration">' + durLabel + '</span>' +
                     (lead.message ? '<div class="appt-message">' + escapeHtml(lead.message) + '</div>' : '') +
@@ -1135,7 +1135,7 @@ var html = '<div class="scheduler-header">' +
             html += '<div class="day-pending-section"><h3>Pending Requests for ' + dayDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '</h3>';
             pendingLeads.forEach(function(lead) {
                 html += '<div class="pending-request-card">' +
-                    '<div class="pending-header"><strong>' + escapeHtml(lead.name || 'Unknown') + '</strong>' +
+                    '<div class="pending-header"><strong>' + escapeHtml(lead.client_name || 'Unknown') + '</strong>' +
                     '<span class="status-badge status-new_lead">New Lead</span></div>' +
                     '<div class="pending-details">' +
                         '<div>' + escapeHtml(lead.service || '') + ' - ' + escapeHtml(lead.size || '-') + '</div>' +
@@ -1335,6 +1335,8 @@ var html = '<div class="scheduler-header">' +
         if (!lead) return;
         activeLeadId = id;
         document.getElementById('editApptId').value = id;
+        var clientEl = document.getElementById('editApptClient');
+        if (clientEl) clientEl.textContent = (lead.client_name || 'Walk-in') + ((lead.phone && lead.phone !== 'N/A') ? ' · ' + lead.phone : '');
         document.getElementById('editApptService').textContent = lead.service || '-';
         document.getElementById('editApptSize').textContent = lead.size || '-';
         var dateStr = lead.requested_date ? new Date(lead.requested_date + 'T00:00:00').toLocaleDateString() : 'N/A';
