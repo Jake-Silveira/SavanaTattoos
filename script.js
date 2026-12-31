@@ -27,6 +27,12 @@ if (!db) {
     });
 }
 
+// Keep the footer copyright year current (index.html carries a static fallback).
+document.addEventListener('DOMContentLoaded', () => {
+    const yearEl = document.getElementById('currentYear');
+    if (yearEl) yearEl.textContent = new Date().getFullYear();
+});
+
 document.addEventListener('DOMContentLoaded', () => {
     if (!db) return;
     const leadForm = document.getElementById('leadForm');

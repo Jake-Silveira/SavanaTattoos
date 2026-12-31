@@ -729,19 +729,6 @@ input[type="date"], input[type="time"] {
     color: var(--primary);
 }
 
-/* === FounderOps Credit === */
-.founderops-credit {
-    text-align: center;
-    padding: 16px;
-    background: var(--bg-body);
-    border-top: 1px solid var(--border);
-    font-size: 0.85rem;
-    color: var(--text-dim);
-}
-.founderops-credit a {
-    color: var(--primary);
-}
-
 /* === Modal === */
 .modal {
     position: fixed;
