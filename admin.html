@@ -479,6 +479,28 @@
         </div>
     </div>
 
+    <!-- Link Lead to Client Modal -->
+    <div id="linkClientModal" class="modal" style="display: none;" tabindex="-1">
+        <div class="modal-content form-card" style="max-width: 500px;">
+            <button class="close-btn" id="closeLinkClientModal">&times;</button>
+            <div class="lively-modal">
+                <div class="modal-hero" style="background: var(--primary); padding: 30px;">
+                    <h2>Link to Client</h2>
+                    <p id="linkClientSubtitle">Attach this booking to an existing client.</p>
+                </div>
+                <div class="modal-sections" style="display: block; padding: 30px;">
+                    <div class="form-group">
+                        <label>Client</label>
+                        <select id="linkClientSelect">
+                            <option value="">Select a client...</option>
+                        </select>
+                    </div>
+                    <button type="button" class="admin-btn" id="confirmLinkClientBtn">Link Client</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Client / Profile Modal -->
     <div id="profileModal" class="modal" style="display: none;" tabindex="-1">
         <div class="modal-content form-card" style="max-width: 650px;">
@@ -556,9 +578,9 @@
                         <label>Service <span class="required">*</span></label>
                         <select id="newApptService" required>
                             <option value="">Select a service...</option>
-                            <option value="Small Tattoo">Small Tattoo (2-4 inches)</option>
-                            <option value="Medium Tattoo">Medium Tattoo (4-6 inches)</option>
-                            <option value="Large Tattoo">Large Tattoo (6-10 inches)</option>
+                            <option value="Small Tattoo">Small Tattoo</option>
+                            <option value="Medium Tattoo">Medium Tattoo</option>
+                            <option value="Large Tattoo">Large Tattoo</option>
                             <option value="Custom Design">Custom Design</option>
                             <option value="Cover-Up">Cover-Up</option>
                             <option value="Touch-Up">Touch-Up</option>

@@ -173,6 +173,8 @@ input[type="email"],
 input[type="tel"],
 input[type="number"],
 input[type="password"],
+input[type="date"],
+input[type="time"],
 select,
 textarea {
     width: 100%;
@@ -188,6 +190,9 @@ input:focus, select:focus, textarea:focus, .mgmt-input:focus, .mgmt-textarea:foc
     outline: none;
     border-color: var(--primary);
     box-shadow: 0 0 0 3px var(--primary-glow);
+}
+input[type="date"], input[type="time"] {
+    color-scheme: dark;
 }
 .mgmt-textarea {
     resize: vertical;

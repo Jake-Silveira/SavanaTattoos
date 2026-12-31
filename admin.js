@@ -325,7 +325,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (linkBtn) {
                         document.getElementById('leadModal').style.display = 'none';
                         activeLeadId = linkBtn.dataset.id;
-                        switchPanel('client-index');
+                        openLinkClientModal(linkBtn.dataset.id);
                     }
                 }
                 if (action === 'confirm-lead' || target.closest('[data-action="confirm-lead"]')) {
@@ -418,6 +418,35 @@ document.addEventListener('DOMContentLoaded', function() {
             options += '<option value="' + c.id + '">' + escapeHtml(c.owner_name) + ' (' + escapeHtml(c.phone) + ')</option>';
         });
         select.innerHTML = options;
+    }
+
+    async function openLinkClientModal(leadId) {
+        var lead = leads.find(function(l) { return l.id === leadId; });
+        if (!lead) { showToast('Lead not found.', 'error'); return; }
+        await loadClients();
+        var select = document.getElementById('linkClientSelect');
+        var options = '<option value="">Select a client...</option>';
+        clients.forEach(function(c) {
+            options += '<option value="' + c.id + '">' + escapeHtml(c.owner_name) + ' (' + escapeHtml(c.phone) + ')</option>';
+        });
+        select.innerHTML = options;
+        var name = lead.client_name || 'this booking';
+        document.getElementById('linkClientSubtitle').textContent = 'Link "' + name + '" to an existing client.';
+        var modal = document.getElementById('linkClientModal');
+        modal.style.display = 'block';
+        setupModalFocus(modal);
+        document.getElementById('closeLinkClientModal').onclick = function() { modal.style.display = 'none'; };
+        document.getElementById('confirmLinkClientBtn').onclick = async function() {
+            var clientId = document.getElementById('linkClientSelect').value;
+            if (!clientId) { showToast('Please select a client.', 'error'); return; }
+            var client = clients.find(function(c) { return c.id === clientId; });
+            if (!client) { showToast('Client not found.', 'error'); return; }
+            var res = await db.from('leads').update({ client_ref_id: client.id, client_name: client.owner_name }).eq('id', leadId);
+            if (res.error) { showToast('Link failed: ' + res.error.message, 'error'); return; }
+            showToast('Linked to ' + client.owner_name + '!', 'success');
+            fetchLeads();
+            modal.style.display = 'none';
+        };
     }
 
   function renderClients() {
@@ -1517,9 +1546,9 @@ var html = '<div class="scheduler-header">' +
                     break;
                 }
             }
-            var disabled = overlaps ? 'disabled' : '';
+            var slotClass = overlaps ? 'unavailable' : '';
             var label = minutesToTime12(t);
-            slotsHtml += '<button type="button" class="time-slot-btn ' + (disabled ? 'disabled' : '') + '" data-time="' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + '">' + label + '</button>';
+            slotsHtml += '<button type="button" class="time-slot-btn ' + slotClass + '" data-time="' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + '">' + label + '</button>';
         }
 
         var grid = document.getElementById('newApptTimeGrid');
@@ -1530,7 +1559,7 @@ var html = '<div class="scheduler-header">' +
         } else {
             msg.style.display = 'none';
             grid.innerHTML = slotsHtml;
-            grid.querySelectorAll('.time-slot-btn:not(.disabled)').forEach(function(btn) {
+            grid.querySelectorAll('.time-slot-btn:not(.unavailable)').forEach(function(btn) {
                 btn.addEventListener('click', function() {
                     grid.querySelectorAll('.time-slot-btn').forEach(function(b) { b.style.background = ''; b.style.borderColor = ''; b.style.color = ''; });
                     btn.style.background = 'var(--primary)';
